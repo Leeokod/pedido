@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Gameplay - Jogo</title>
+<style>
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: linear-gradient(135deg, #000000, #000000);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100vh;
+  overflow: hidden;
+}
+.game-container {
+  background: #fff;
+  width: 600px;
+  padding: 20px;
+  border-radius: 20px;
+  text-align: center;
+  box-shadow: 0 20px 40px rgba(0,0,0,.3);
+}
+#gameCanvas {
+  background: #eee;
+  display: block;
+  margin: 0 auto;
+  border-radius: 10px;
+}
+button {
+  padding: 10px 20px;
+  margin-top: 15px;
+  border: none;
+  border-radius: 10px;
+  background: #ff4f7a;
+  color: white;
+  font-size: 16px;
+  cursor: pointer;
+}
+button:hover { background: #ff2f63; }
+.choice-btn {
+  display: block;
+  margin: 10px auto;
+  padding: 10px;
+  width: 80%;
+}
+#info { margin: 10px 0; font-size: 16px; }
+</style>
+</head>
+<body>
+
+<div class="game-container">
+  <h1>🎮 Joguinhos, boa sorte</h1>
+  <div id="gameArea"></div>
+</div>
+
+<script>
+const playerName = "Leonardo";
+const girlName = "Nevessy";
+const gameArea = document.getElementById("gameArea");
+
+// ------------------- FASE 1 -------------------
+function fase1() {
+  gameArea.innerHTML = `
+    <p id="startText">Ajude o Leonardo a pular os 25 obstáculos para conquistar o coração da Nevessy!<br>Pressione qualquer tecla para começar.</p>
+    <canvas id="gameCanvas" width="500" height="200"></canvas>
+    <p id="info"></p>
+  `;
+
+  const canvas = document.getElementById("gameCanvas");
+  const ctx = canvas.getContext("2d");
+  const startText = document.getElementById("startText");
+  const info = document.getElementById("info");
+
+  let player = { x:50, y:150, width:20, height:40, dy:0, jumping:false };
+  let obstacles = [];
+  let frames = 0;
+  let score = 0;
+  let gameStarted = false;
+  let gameOver = false;
+
+  let checkpointX = 600; 
+  const checkpointY = 150;
+  let checkpointReached = false;
+
+  function criarObstaculo() {
+    obstacles.push({ x:500, y:150, width:20, height:40, passed:false });
+  }
+
+  function drawStickman(px, py, name) {
+    ctx.strokeStyle = "#ff4f7a";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(px + 10, py + 10, 5, 0, Math.PI*2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(px+10, py+15);
+    ctx.lineTo(px+10, py+30);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(px+10, py+18);
+    ctx.lineTo(px-5, py+25);
+    ctx.moveTo(px+10, py+18);
+    ctx.lineTo(px+25, py+25);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(px+10, py+30);
+    ctx.lineTo(px-5, py+40);
+    ctx.moveTo(px+10, py+30);
+    ctx.lineTo(px+25, py+40);
+    ctx.stroke();
+    ctx.fillStyle = "#333";
+    ctx.font = "14px Arial";
+    ctx.fillText(name, px-10, py-5);
+  }
+
+  function draw() {
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    ctx.fillStyle = "#888";
+    ctx.fillRect(0,190,500,10);
+    drawStickman(player.x, player.y, playerName);
+    ctx.fillStyle = "#333";
+    obstacles.forEach(ob => ctx.fillRect(ob.x, ob.y, ob.width, ob.height));
+    drawStickman(checkpointX, checkpointY, girlName);
+  }
+
+  function update() {
+    if(!gameStarted) return;
+    frames++;
+
+    if(player.jumping){
+      player.dy += 1;
+      player.y += player.dy;
+      if(player.y >= 150){
+        player.y = 150;
+        player.dy = 0;
+        player.jumping = false;
+      }
+    }
+
+    if(frames % 100 === 0 && score < 25){
+      criarObstaculo();
+    }
+
+    obstacles.forEach(ob => ob.x -= 5);
+
+    obstacles.forEach(ob => {
+      if(player.x < ob.x + ob.width &&
+         player.x + player.width > ob.x &&
+         player.y < ob.y + ob.height &&
+         player.y + player.height > ob.y){
+        gameOver = true;
+      }
+    });
+
+    obstacles = obstacles.filter(ob => ob.x + ob.width > 0);
+
+    obstacles.forEach(ob=>{
+      if(!ob.passed && ob.x + ob.width < player.x){
+        score++;
+        ob.passed = true;
+      }
+    });
+
+    info.innerText = checkpointReached ? 
+      `Você ajudou o Leonardo chegar até a Nevessy!` : 
+      `Obstáculos pulados: ${score}/25`;
+
+    if(score >= 25 && !checkpointReached){
+      checkpointX -= 5; 
+      if(player.x + player.width >= checkpointX){
+        checkpointReached = true;
+        quizIntro();
+        return; 
+      }
+    }
+
+    draw();
+
+    if(gameOver){
+      gameArea.innerHTML = '<p>Você bateu veyr, tu é ruim dms meu Deus... Ele quer muito ela mano, ajuda, namoral!!</p><button onclick="fase1()">Recomeçar</button>';
+    } else {
+      requestAnimationFrame(update);
+    }
+  }
+
+  document.addEventListener("keydown", function startGame(e){
+    if(!gameStarted){
+      gameStarted = true;
+      startText.style.display = "none";
+      update();
+    }
+    if(gameStarted && e.code === "Space" && !player.jumping){
+      player.dy = -15;
+      player.jumping = true;
+    }
+  });
+}
+
+// ------------------- TELA DE AVISO DE QUIZ -------------------
+function quizIntro() {
+  gameArea.innerHTML = `
+    <p>🎉 Você ajudou o Leonardo chegar até a Nevessy!</p>
+    <p>Mas agora virá um quiz para testar o quanto você me conhece</p>
+    <button onclick="fase2()">Começar Quiz</button>
+  `;
+}
+
+// ------------------- FASE 2 (QUIZ) -------------------
+const perguntas = [
+  {q:"Qual minha cor favorita?", options:["Roxo","Azul","Verde","Preto"], answer:0},
+  {q:"Qual meu hobby?", options:["Ler","Jogar","Programar","Assistir yt"], answer:3},
+  {q:"Qual minha comida favorita?", options:["Pizza","Sushi","Hamburguer","Strogonoff"], answer:3},
+  {q:"Qual minha série favorita?", options:["Game of Thrones","House of the Dragon","Stranger Things","Não tenho"], answer:1},
+  {q:"Qual o nome da minha mãe?", options:["Valeria","Etelvina","Jaqueline","Edileusa"], answer:1},
+  {q:"Qual meu jogo favorito?", options:["Dead by Daylight","LoL","ARK","The isle"], answer:2},
+  {q:"Qual o nome do animal que eu tive que foi o preferido?", options:["Hamtaro","Neko","Tigre","Alan"], answer:2},
+  {q:"Qual meu filme favorito?", options:["Interestelar","Jogos vorazes","Romeu o vira lata atrapalhado","Avatar"], answer:0},
+  {q:"Qual meu maior sonho?", options:["Desenvolver uma familia","Ver a aurora boreal","Viajar o mundo","Trabalhar por mim mesmo"], answer:1},
+  {q:"Que ano eu nasci?", options:["2000","2003","2001","2002"], answer:3},
+];
+
+let perguntaAtual = 0;
+
+function fase2() {
+  perguntaAtual = 0;
+  mostrarPergunta();
+}
+
+function mostrarPergunta() {
+  if(perguntaAtual >= perguntas.length){
+    fase3();
+    return;
+  }
+  const p = perguntas[perguntaAtual];
+  gameArea.innerHTML = `<p>${p.q}</p>`;
+  p.options.forEach((opt,i)=>{
+    const btn = document.createElement("button");
+    btn.className = "choice-btn";
+    btn.innerText = opt;
+    btn.onclick = () => {
+      if(i === p.answer){
+        perguntaAtual++;
+        mostrarPergunta();
+      } else {
+        gameArea.innerHTML = '<p> Resposta errada, ta tirando vei?! Tenta de novo ai que vc sabe sim.</p><button onclick="fase2()">Recomeçar</button>';
+      }
+    };
+    gameArea.appendChild(btn);
+  });
+}
+
+// ------------------- FASE 3 (TRANSIÇÃO) -------------------
+function fase3() {
+  gameArea.innerHTML = `
+    <p>🎉 Você acertou todas as perguntas!</p>
+    <p>Pronta para a pergunta final e mais importante de todas hehehhehehe?</p>
+    <button onclick="fase4()">Continuar</button>
+  `;
+}
+
+// ------------------- FASE 4 (PERGUNTA FINAL COM FOGOS) -------------------
+function fase4() {
+  gameArea.innerHTML = `<p>Você aceita namorar comigo e oficialmente ser o amorzinho daminhazinha vidinhazinha?</p>`;
+
+  const sim = document.createElement("button");
+  sim.className = "choice-btn";
+  sim.innerText = "SIM";
+  sim.onclick = () => {
+    // Mensagem de vitória
+    gameArea.innerHTML = "<p>🏆 AEEEEEEH PORRAAAAAAAA, OLHA SÓ A MULHERONA QUE EU TENHO COMO MINHA NAMORADA MLK, TA MALUCO❤️! 🎉<br>EU AMO MUITO VOCÊ, GAROTA!❤️❤️❤️❤️</p>";
+
+    // Adicionar imagem **dentro do clique**
+    const img = document.createElement("img");
+    img.src = "edit.jpg"; // nome do arquivo da foto
+    img.style.width = "300px";
+    img.style.marginTop = "20px";
+    gameArea.appendChild(img);
+
+    // --- EFEITO DE FOGOS ---
+    const canvas = document.createElement("canvas");
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    canvas.style.position = "absolute";
+    canvas.style.top = 0;
+    canvas.style.left = 0;
+    canvas.style.pointerEvents = "none";
+    canvas.style.zIndex = 9999;
+    document.body.appendChild(canvas);
+    const ctx = canvas.getContext("2d");
+
+    const particles = [];
+
+    function criarParticulas() {
+      const x = Math.random() * canvas.width;
+      const y = Math.random() * canvas.height / 2;
+      const cores = ["#ff0040","#ff8000","#ffff00","#00ff00","#00ffff","#0000ff","#ff00ff"];
+      for(let i=0;i<50;i++){
+        particles.push({
+          x, y,
+          dx: (Math.random()-0.5)*6,
+          dy: (Math.random()-0.5)*6,
+          cor: cores[Math.floor(Math.random()*cores.length)],
+          alpha: 1,
+        });
+      }
+    }
+
+    function animar() {
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      for(let i=0;i<particles.length;i++){
+        const p = particles[i];
+        ctx.fillStyle = p.cor;
+        ctx.globalAlpha = p.alpha;
+        ctx.beginPath();
+        ctx.arc(p.x,p.y,3,0,Math.PI*2);
+        ctx.fill();
+        p.x += p.dx;
+        p.y += p.dy;
+        p.alpha -= 0.01;
+      }
+      ctx.globalAlpha = 1;
+      requestAnimationFrame(animar);
+    }
+
+    setInterval(criarParticulas, 500);
+    animar();
+  };
+  gameArea.appendChild(sim);
+
+  const nao = document.createElement("button");
+  nao.className = "choice-btn";
+  nao.innerText = "NÃO 😢";
+  nao.onclick = () => gameArea.innerHTML = "<p>Ah... 😢</p>";
+  gameArea.appendChild(nao);
+}
+
+// Inicia o jogo
+fase1();
+</script>
+</body>
+</html>
